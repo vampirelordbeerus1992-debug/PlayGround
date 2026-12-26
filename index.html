@@ -43,7 +43,7 @@
 <div class="hint" id="hint"><b>WASD</b> move &nbsp; <b>E</b> interact &nbsp; <b>SPACE</b> defend &nbsp; <b>C</b> craft</div>
 <div class="toast" id="toast"></div><div class="status"><span>●</span> SURVIVORS ONLINE &nbsp; 1,284<br>WORLD STATE: <span>UNSTABLE</span></div>
 <div class="mobile-controls"><div class="dpad"><button class="up" data-key="w">▲</button><button class="down" data-key="s">▼</button><button class="left" data-key="a">◀</button><button class="right" data-key="d">▶</button></div><div class="mobile-actions"><button class="mobile-act" data-action="interact">E<small>USE</small></button><button class="mobile-act" data-action="attack">✦<small>DEFEND</small></button></div></div>
-<div class="modalwrap" id="modal"><div class="modal"><div class="eyebrow" id="modalTag">PAUSED · AFTERFALL</div><h1 id="modalTitle">The world went quiet.</h1><p id="modalBody">A strange aurora swallowed the coast. You woke alone at the edge of a forest that wasn't on any map. The radio is still transmitting. Make it to the old ranger station before nightfall.</p><div id="settingsArea"></div><div class="modalbuttons" id="modalButtons"><button class="action" id="startBtn">ENTER THE WILDS &nbsp; →</button><button class="action secondary" id="guideBtn">FIELD GUIDE</button></div></div></div>
+<div class="modalwrap" id="modal"><div class="modal"><div class="eyebrow" id="modalTag">PAUSED · AFTERFALL</div><h1 id="modalTitle">The world went quiet.</h1><p id="modalBody">A strange aurora swallowed the coast. You woke alone at the edge of a forest that wasn't on any map. The radio is still transmitting. Make it to the old ranger station before nightfall.</p><div class="eyebrow">Choose identity</div><div class="character-select"><button class="choice" data-gender="female"><b>♀</b>FEMALE</button><button class="choice" data-gender="male"><b>♂</b>MALE</button></div><div class="eyebrow">Choose starting companion</div><div class="pet-select"><button class="choice" data-pet="dog"><b>🐕</b>DOG</button><button class="choice" data-pet="cat"><b>🐈</b>CAT</button><button class="choice" data-pet="dino"><b>🦖</b>RAVEN RAPTOR</button></div><div id="settingsArea"></div><div class="modalbuttons" id="modalButtons"><button class="action" id="startBtn">ENTER THE WILDS &nbsp; →</button><button class="action secondary" id="guideBtn">FIELD GUIDE</button></div></div></div>
 </div>
 
 <script type="importmap">
@@ -79,7 +79,8 @@ function setLoad(p){loadFill.style.width=p+'%';if(p>=100){setTimeout(()=>{loader
 setLoad(10);
 
 const world={w:3000,h:3000},player={x:1500,y:100,z:1500,r:1.1,speed:14,hp:100,hunger:100,warm:100,wood:0,scrap:0,food:0,frags:0,xp:0,level:1,axe:false,flare:0,invuln:0,lookY:0,lookX:0};
-let keys={},objects=[],enemies=[],particles=[],day=1,gameOver=false,ending=false,screenShake=0,active=false,paused=true,toastTimer=0;
+let keys={},objects=[],enemies=[],companions=[],particles=[],day=1,gameOver=false,ending=false,screenShake=0,active=false,paused=true,toastTimer=0;
+let characterGender='female',selectedPet='dog';
 let weatherIndex=0,weatherClock=0,elapsed=0,last=0;
 const weather=['MIST','CLEAR','RAIN','ASHFALL','STORM'];
 const WINDOW=()=>({w:innerWidth,h:innerHeight});
@@ -104,16 +105,16 @@ const gridHelper=new THREE.GridHelper(2000,100,0x2a5a42,0x122a20);gridHelper.pos
 
 // Audio (procedural, no external files)
 const AudioCtx=window.AudioContext||window.webkitAudioContext;
-let audioCtx,audioStarted=false;
-function ensureAudio(){if(!audioCtx){audioCtx=new AudioCtx();}if(audioCtx.state==='suspended')audioCtx.resume();audioStarted=true;}
-function playTone(freq,type='sine',dur=0.12,vol=0.1,when=0){if(!audioCtx)return;const t=audioCtx.currentTime+when;const o=audioCtx.createOscillator();const g=audioCtx.createGain();o.type=type;o.frequency.setValueAtTime(freq,t);g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(0.001,t+dur);o.connect(g);g.connect(audioCtx.destination);o.start(t);o.stop(t+dur);}
-function playNoise(dur=0.08,vol=0.05,type='white'){if(!audioCtx)return;const t=audioCtx.currentTime;const bufferSize=audioCtx.sampleRate*dur;const buffer=audioCtx.createBuffer(1,bufferSize,audioCtx.sampleRate);const data=buffer.getChannelData(0);for(let i=0;i<bufferSize;i++){data[i]=type==='pink'?(Math.random()*2-1)*(1-Math.pow(i/bufferSize,0.3)):(Math.random()*2-1);}const n=audioCtx.createBufferSource();n.buffer=buffer;const g=audioCtx.createGain();g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(0.001,t+dur);n.connect(g);g.connect(audioCtx.destination);n.start(t);n.stop(t+dur);}
+let audioCtx,audioStarted=false,masterGain=null;
+function ensureAudio(){if(!audioCtx){audioCtx=new AudioCtx();masterGain=audioCtx.createGain();masterGain.gain.value=masterVolume;masterGain.connect(audioCtx.destination);}if(audioCtx.state==='suspended')audioCtx.resume();audioStarted=true;}
+function playTone(freq,type='sine',dur=0.12,vol=0.1,when=0){if(!audioCtx)return;const t=audioCtx.currentTime+when;const o=audioCtx.createOscillator();const g=audioCtx.createGain();o.type=type;o.frequency.setValueAtTime(freq,t);g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(0.001,t+dur);o.connect(g);g.connect(masterGain||audioCtx.destination);o.start(t);o.stop(t+dur);}
+function playNoise(dur=0.08,vol=0.05,type='white'){if(!audioCtx)return;const t=audioCtx.currentTime;const bufferSize=audioCtx.sampleRate*dur;const buffer=audioCtx.createBuffer(1,bufferSize,audioCtx.sampleRate);const data=buffer.getChannelData(0);for(let i=0;i<bufferSize;i++){data[i]=type==='pink'?(Math.random()*2-1)*(1-Math.pow(i/bufferSize,0.3)):(Math.random()*2-1);}const n=audioCtx.createBufferSource();n.buffer=buffer;const g=audioCtx.createGain();g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(0.001,t+dur);n.connect(g);g.connect(masterGain||audioCtx.destination);n.start(t);n.stop(t+dur);}
 function playFootstep(){if(!audioStarted)return;const r=Math.random();playTone(r<0.5?110:130,'sine',0.06,0.03);}
 function playGather(){playTone(900,'sine',0.1,0.1);playTone(1200,'square',0.08,0.06,0.05);}
 function playHit(){playTone(150,'sawtooth',0.15,0.12);playNoise(0.12,0.08);}
 function playWraith(){playTone(180,'sine',0.6,0.04);playTone(90,'square',0.4,0.03,0.2);}
 function playUI(){playTone(1400,'sine',0.05,0.05);}
-function playAmbient(){if(!audioCtx)return;const t=audioCtx.currentTime;const o=audioCtx.createOscillator();const g=audioCtx.createGain();o.type='sine';o.frequency.setValueAtTime(110,t);g.gain.setValueAtTime(0.015,t);o.connect(g);g.connect(audioCtx.destination);o.start(t);}
+function playAmbient(){if(!audioCtx)return;const t=audioCtx.currentTime;const o=audioCtx.createOscillator();const g=audioCtx.createGain();o.type='sine';o.frequency.setValueAtTime(110,t);g.gain.setValueAtTime(0.015,t);o.connect(g);g.connect(masterGain||audioCtx.destination);o.start(t);}
 
 // World generation
 const treeGeo=new THREE.CylinderGeometry(0.25,0.45,3.2,8);const foliageGeo=new THREE.SphereGeometry(1.1,8,6);const rockGeo=new THREE.IcosahedronGeometry(0.9,2);
@@ -158,6 +159,17 @@ function removeObject(o){if(o.mesh&&o.mesh.parent)scene.remove(o.mesh);o.alive=f
 
 makeWorld();
 
+function createCompanion(type,x,z){
+  const group=new THREE.Group();const fur=type==='cat'?0xb7a17f:type==='dino'?0x6f9a68:0x8d6d4a;
+  const bodyMat=new THREE.MeshStandardMaterial({color:fur,roughness:.78});
+  const body=new THREE.Mesh(type==='dino'?new THREE.BoxGeometry(1.5,.8,2.4):new THREE.SphereGeometry(type==='cat'?.48:.65,10,7),bodyMat);body.position.y=type==='dino'?.9:.7;body.scale.z=type==='dino'?1:.9;body.castShadow=true;group.add(body);
+  const head=new THREE.Mesh(new THREE.SphereGeometry(type==='dino'?.48:type==='cat'?.38:.42,9,7),bodyMat);head.position.set(0,type==='dino'?1.35:.95,type==='dino'?1.35:.75);head.castShadow=true;group.add(head);
+  if(type==='dino'){const tail=new THREE.Mesh(new THREE.ConeGeometry(.22,1.7,7),bodyMat);tail.position.set(0,.8,-1.6);tail.rotation.x=-Math.PI/2;tail.castShadow=true;group.add(tail);}
+  else{const ears=type==='cat'?2:0;if(ears){for(const sx of [-1,1]){const ear=new THREE.Mesh(new THREE.ConeGeometry(.18,.38,5),bodyMat);ear.position.set(sx*.28,1.28,.72);group.add(ear);}}const tail=new THREE.Mesh(new THREE.CylinderGeometry(.09,.06,1.1,6),bodyMat);tail.position.set(0,.75,-.85);tail.rotation.x=-.7;tail.castShadow=true;group.add(tail);}
+  group.position.set(x,0,z);scene.add(group);const companion={type,mesh:group,x,z,speed:type==='dino'?11:type==='cat'?9:10,attackCooldown:0};companions.push(companion);return companion;
+}
+function spawnStartingCompanion(){const c=createCompanion(selectedPet,player.x+(characterGender==='male'?2:-2),player.z+2);c.tamed=true;say(`${selectedPet==='dino'?'RAVEN RAPTOR':selectedPet.toUpperCase()} COMPANION · FOLLOWING`);gainXP(5);}
+
 // Minimap
 const mctx=mapCanvas.getContext('2d');let mW=0,mH=0,dpr=1;
 function resizeMap(){dpr=Math.min(window.devicePixelRatio||1,2);const r=mapCanvas.getBoundingClientRect();mW=r.width||200;mH=r.height||200;mapCanvas.width=mW*dpr;mapCanvas.height=mH*dpr;mctx.setTransform(dpr,0,0,dpr,0,0);}
@@ -173,7 +185,7 @@ document.addEventListener('pointerlockchange',()=>{
 });
 document.addEventListener('mousemove',e=>{
   if(document.pointerLockElement!==pointerLock)return;
-  player.lookX-=e.movementX*0.0012;player.lookY-=e.movementY*0.0012;
+  player.lookX-=e.movementX*mouseSens;player.lookY+=e.movementY*mouseSens*(invertLook?-1:1);
   player.lookY=Math.max(-Math.PI/2.2,Math.min(Math.PI/2.2,player.lookY));
 });
 document.addEventListener('keydown',e=>{
@@ -192,8 +204,14 @@ document.querySelectorAll('.dpad button').forEach(b=>{
 });
 document.querySelectorAll('.mobile-act').forEach(b=>b.addEventListener('pointerdown',e=>{e.preventDefault();b.dataset.action==='attack'?attack():interact();}));
 document.querySelector('#craftAxe').onclick=craftAxe;document.querySelector('#craftFlare').onclick=craftFlare;document.querySelector('#settingsBtn').onclick=openSettings;
-document.querySelector('#startBtn').onclick=()=>{active=true;paused=false;document.querySelector('#modal').classList.remove('open');requestPointerLock();say('EXPEDITION STARTED · Find the ranger station');ensureAudio();playAmbient();};
+document.querySelector('#startBtn').onclick=()=>{active=true;paused=false;document.querySelector('#modal').classList.remove('open');if(!companions.length)spawnStartingCompanion();requestPointerLock();say('EXPEDITION STARTED · Find the ranger station');ensureAudio();playAmbient();};
 document.querySelector('#guideBtn').onclick=()=>openModal('How to survive','WASD / arrow keys to travel. E gathers supplies, reads the radio, and activates the beacon. SPACE swings your axe or throws a flare. F eats berries. Craft an axe from 3 wood + 2 scrap. Explore the forest, gather the three golden fragments, and follow the eastern beacon. Watch your hunger and warmth; wraiths roam after dark.','FIELD GUIDE');
+function selectCharacterAndPet(){
+document.querySelectorAll('[data-gender]').forEach(b=>b.onclick=()=>{characterGender=b.dataset.gender;document.querySelectorAll('[data-gender]').forEach(x=>x.classList.toggle('selected',x===b));player.r=characterGender==='male'?1.18:1.1;playUI();});
+document.querySelectorAll('[data-pet]').forEach(b=>b.onclick=()=>{selectedPet=b.dataset.pet;document.querySelectorAll('[data-pet]').forEach(x=>x.classList.toggle('selected',x===b));playUI();});
+document.querySelector('[data-gender="'+characterGender+'"]')?.classList.add('selected');document.querySelector('[data-pet="'+selectedPet+'"]')?.classList.add('selected');
+}
+selectCharacterAndPet();
 
 // UI
 function say(text){const el=document.querySelector('#toast');el.textContent=text;el.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),2200)}
@@ -218,21 +236,32 @@ document.querySelector('#gfxOpt').onchange=e=>{gfxQuality=e.target.value;applyGr
 document.querySelector('#sensOpt').onchange=e=>mouseSens=parseFloat(e.target.value);
 document.querySelector('#invOpt').onchange=e=>invertLook=e.target.value==='1';
 document.querySelector('#bloomOpt').onchange=e=>{bloom.enabled=e.target.value==='1';};
-document.querySelector('#volumeOpt').oninput=e=>{masterVolume=parseFloat(e.target.value)/100;if(audioCtx)audioCtx.gain.value=masterVolume;};
+document.querySelector('#volumeOpt').oninput=e=>{masterVolume=parseFloat(e.target.value)/100;if(masterGain)masterGain.gain.setTargetAtTime(masterVolume,audioCtx.currentTime,0.03);};
 document.querySelector('#modalButtons').innerHTML='<button class="action" id="resumeBtn">SAVE & RESUME</button><button class="action secondary" id="guideInSettings">HOW TO PLAY</button>';
 document.querySelector('#resumeBtn').onclick=()=>{document.querySelector('#modal').classList.remove('open');paused=false;active=true;requestPointerLock();};
 document.querySelector('#guideInSettings').onclick=()=>openModal('Field guide','WASD / arrow keys to travel. E gathers nearby supplies, reads the radio, and activates the beacon. SPACE swings your axe or throws a flare. F eats berries. Craft an axe from 3 wood + 2 scrap. Explore the forest, gather the three golden fragments, and follow the eastern beacon. Watch your hunger and warmth; wraiths roam after dark.','SURVIVAL BASICS');
 document.querySelector('#modal').classList.add('open');ensureAudio();playUI();}
 function openCrafting(){openModal('Crafting & field skills','FIELD AXE — 3 wood + 2 scrap. Increases your reach against wraiths. FLARE — 1 scrap. A burst of light scatters every nearby wraith. Gather materials across the wilds. Skill ranks grow with each discovery.','FIELD CRAFTING');}
-function interact(){let o=nearObject();if(!o){say('Nothing nearby. Follow the signal on your field map.');playUI();return}
-if(o.type==='wood'||o.type==='scrap'||o.type==='food'||o.type==='fragment'){o.alive=false;removeObject(o);if(o.type==='wood'){player.wood++;say('WOOD RECOVERED');playGather();}
-if(o.type==='scrap'){player.scrap++;say('SCRAP RECOVERED');playGather();}
-if(o.type==='food'){player.food++;say('WILD BERRIES');playGather();}
-if(o.type==='fragment'){player.frags++;gainXP(25);say(`SIGNAL FRAGMENT ${player.frags}/3 RECOVERED`);playTone(1300,'sine',0.2,0.15);playTone(1600,'sine',0.2,0.15,0.1);if(player.frags===3){document.querySelector('#questTitle').textContent='The Light Remembers';document.querySelector('#questText').textContent='All fragments resonate. Reach the beacon on the eastern ridge and wake the old world.'}}}
-else{gainXP(5);say(`${o.type.toUpperCase()} RECOVERED`);playGather();}
-updateHUD();return}
-if(o.type==='station'){say('RADIO: “...anyone at the ridge? The light is not a tower. It is a door.”');document.querySelector('#questText').textContent='The ranger radio points east. Recover all three fragments, then reach the beacon.';gainXP(10);playTone(600,'sine',0.15,0.1);playTone(700,'sine',0.15,0.1,0.1);return}
-if(o.type==='beacon'){if(player.frags<3){say('THE BEACON IS DORMANT · Find all 3 signal fragments');playUI();return}ending=true;document.querySelector('#questTitle').textContent='Episode 01 · The Door';document.querySelector('#questText').textContent='The beacon answers. Somewhere beyond the veil, something answers back.';document.querySelector('#questProgress').style.width='100%';openModal('A signal answered.','You aligned the fragments and lit the ridge. Across the dark water, thousands of lights woke at once. The quiet is over. Episode 02: The Drowned City — coming with the next season. Your expedition continues; the wilds are still yours to explore.','EPISODE COMPLETE · SEASON 01');}}
+function interact(){
+  const o=nearObject();
+  if(!o){say('Nothing nearby. Follow the signal on your field map.');playUI();return}
+  if(o.type==='wood'||o.type==='scrap'||o.type==='food'||o.type==='fragment'||o.type==='supply'||o.type==='rock'||o.type==='tree'){
+    o.alive=false;removeObject(o);
+    if(o.type==='wood'||o.type==='tree'){player.wood++;say('WOOD RECOVERED');playGather();}
+    else if(o.type==='scrap'||o.type==='rock'||o.type==='supply'){player.scrap++;say('SCRAP RECOVERED');playGather();}
+    else if(o.type==='food'){player.food++;say('WILD BERRIES');playGather();}
+    else if(o.type==='fragment'){
+      player.frags++;gainXP(25);say(`SIGNAL FRAGMENT ${player.frags}/3 RECOVERED`);playTone(1300,'sine',0.2,0.15);playTone(1600,'sine',0.2,0.15,0.1);
+      if(player.frags===3){document.querySelector('#questTitle').textContent='The Light Remembers';document.querySelector('#questText').textContent='All fragments resonate. Reach the beacon on the eastern ridge and wake the old world.'}
+    }
+    updateHUD();return;
+  }
+  if(o.type==='station'){say('RADIO: “...anyone at the ridge? The light is not a tower. It is a door.”');document.querySelector('#questText').textContent='The ranger radio points east. Recover all three fragments, then reach the beacon.';gainXP(10);playTone(600,'sine',0.15,0.1);playTone(700,'sine',0.15,0.1,0.1);return}
+  if(o.type==='beacon'){
+    if(player.frags<3){say('THE BEACON IS DORMANT · Find all 3 signal fragments');playUI();return}
+    ending=true;document.querySelector('#questTitle').textContent='Episode 01 · The Door';document.querySelector('#questText').textContent='The beacon answers. Somewhere beyond the veil, something answers back.';document.querySelector('#questProgress').style.width='100%';openModal('A signal answered.','You aligned the fragments and lit the ridge. Across the dark water, thousands of lights woke at once. The quiet is over. Episode 02: The Drowned City — coming with the next season. Your expedition continues; the wilds are still yours to explore.','EPISODE COMPLETE · SEASON 01');
+  }
+}
 function attack(){if(player.invuln>0)return;if(player.flare>0){player.flare--;let hit=false;enemies.forEach(e=>{if(e.alive&&dist(player,e)<150){e.hp=0;e.alive=false;hit=true;playHit();playTone(400,'sine',0.3,0.12);}});say(hit?'FLARE BURST · THE WRAITHS SCATTER':'FLARE LAUNCHED · LIGHT UP THE FOG');playTone(1100,'sine',0.2,0.12);updateHUD();return}
 let target=enemies.filter(e=>e.alive&&dist(player,e)<(player.axe?75:45)).sort((a,b)=>dist(player,a)-dist(player,b))[0];if(!target){say(player.axe?'No wraith in reach.':'You need an axe to fight. Craft one from 3 wood + 2 scrap.');playUI();return}target.hp--;player.invuln=0.35;screenShake=9;playHit();if(target.hp<=0){removeEnemy(target);gainXP(20);say('WRAITH DISSOLVED · +20 XP')}else say('HIT · KEEP YOUR DISTANCE');updateHUD()}
 function craftAxe(){if(player.axe||player.wood<3||player.scrap<2)return;player.wood-=3;player.scrap-=2;player.axe=true;gainXP(10);say('FIELD AXE CRAFTED · DEFEND YOURSELF');playGather();updateHUD();playUI();}
@@ -261,6 +290,12 @@ function tick(dt){
   if(mag>1){player.r=1.1+Math.sin(elapsed*14)*0.04;if(Math.random()<dt*18){playFootstep();}}
 
   enemies.forEach(e=>{if(!e.alive)return;e.phase+=dt;let d=dist(player,e);if(d<320){e.x+=(player.x-e.x)/Math.max(d,1)*e.speed*dt;e.z+=(player.z-e.z)/Math.max(d,1)*e.speed*dt;}if(d<2.6&&player.invuln<=0){player.hp=Math.max(0,player.hp-14);player.invuln=1.2;screenShake=12;say('WRAITH STRIKE · GET TO LIGHT');playWraith();playHit();}});
+  companions.forEach(c=>{
+    c.attackCooldown=Math.max(0,c.attackCooldown-dt);const d=dist(c,player);
+    if(d>5){const nx=(player.x-c.x)/Math.max(d,.1),nz=(player.z-c.z)/Math.max(d,.1);c.x+=nx*c.speed*dt;c.z+=nz*c.speed*dt;c.mesh.rotation.y=Math.atan2(nx,nz);}
+    let target=null,best=Infinity;for(const e of enemies){if(!e.alive)continue;const ed=Math.hypot(e.x-c.x,e.z-c.z);if(ed<best&&ed<(c.type==='dino'?100:70)){target=e;best=ed;}}
+    if(target&&c.attackCooldown<=0){target.hp-=c.type==='dino'?2:1;c.attackCooldown=c.type==='dino'?1.1:1.6;playHit();if(target.hp<=0){removeEnemy(target);gainXP(c.type==='dino'?25:15);say(`${c.type==='dino'?'RAVEN RAPTOR':c.type.toUpperCase()} DEFENDED YOU · +XP`);}}
+  });
   if(Math.random()<dt*0.0009&&enemies.filter(e=>e.alive).length<8){spawnEnemy(Math.random()*(world.w-800)+400,Math.random()*(world.h-800)+400);}
   updateHUD();
 }
@@ -282,7 +317,7 @@ function updateEnvironment(){
   const beacon=objects.find(o=>o.type==='beacon');if(beacon&&beacon.mesh&&beacon.lightMesh){const pulse=1+Math.sin(elapsed*4)*0.2;beacon.lightMesh.material.emissiveIntensity=night>0.3?2*pulse:0.6*pulse;}
 }
 function updateWeather(){
-  if(weatherIndex===2||weatherIndex===4){for(let i=0;i<3;i++){const x=player.x+(Math.random()-0.5)*400,z=player.z+(Math.random()-0.5)*400;particles.push({x,z,y:8+vx:0,vy:-Math.random()*6-2,vz:0,life:0.8,color:{r:0.6,g:0.75,b:0.85}});}}
+  if(weatherIndex===2||weatherIndex===4){for(let i=0;i<3;i++){const x=player.x+(Math.random()-0.5)*400,z=player.z+(Math.random()-0.5)*400;particles.push({x,z,y:8,vx:0,vy:-Math.random()*6-2,vz:0,life:0.8,color:{r:0.6,g:0.75,b:0.85}});}}
 }
 
 // Main frame
@@ -290,12 +325,20 @@ function frame(t){dt=Math.min(0.05,(t-last)/1000||0);last=t;if(active&&!paused&&
 const shakeX=screenShake>0?(Math.random()-0.5)*screenShake:0,shakeY=screenShake>0?(Math.random()-0.5)*screenShake:0;
 camera.position.set(player.x+shakeX,2.6+shakeY,player.z+shakeY);camera.lookAt(player.x-Math.sin(player.lookX)*20+shakeX,2.6-player.lookY*12+shakeY,player.z-Math.cos(player.lookX)*20+shakeY);
 enemies.forEach(e=>{if(e.mesh){e.mesh.position.set(e.x,0.9+Math.sin(elapsed*3+e.phase)*0.15,e.z);e.mesh.rotation.y=elapsed+e.phase;}});
-objects.forEach(o=>{if(o.mesh&&o.alive){if(o.type==='fragment'){o.mesh.position.y=0.9+Math.sin(elapsed*2+o.s||0)*0.25;o.mesh.rotation.y=elapsed;}else if(o.type==='beacon'){o.mesh.lightMesh.position.y=17+Math.sin(elapsed*3)*0.4;}}});
+objects.forEach(o=>{if(o.mesh&&o.alive){if(o.type==='fragment'){o.mesh.position.y=0.9+Math.sin(elapsed*2+(o.s||0))*0.25;o.mesh.rotation.y=elapsed;}else if(o.type==='beacon'&&o.lightMesh){o.lightMesh.position.y=17+Math.sin(elapsed*3)*0.4;}}});
+companions.forEach(c=>{if(c.mesh){c.mesh.position.set(c.x,Math.sin(elapsed*5+c.x)*0.05,c.z);}});
 drawMap();composer.render();requestAnimationFrame(frame);}
 let dt=0;requestAnimationFrame(frame);
 
 // expose
 window.__particleMesh=null;
+window.__lastLightDebug={
+  state:()=>({active,paused,ending,gameOver,characterGender,selectedPet,player:{...player},companions:companions.map(c=>({type:c.type,x:c.x,z:c.z,tamed:c.tamed||false})),enemies:enemies.filter(e=>e.alive).map(e=>({x:e.x,z:e.z,hp:e.hp}))}),
+  start:()=>document.querySelector('#startBtn').click(),
+  select:(gender,pet)=>{if(gender){const b=document.querySelector(`[data-gender="${gender}"]`);b?.click()}if(pet){const b=document.querySelector(`[data-pet="${pet}"]`);b?.click()}},
+  settings:{open:openSettings,setSensitivity:v=>mouseSens=v,setInvert:v=>invertLook=v,setBloom:v=>bloom.enabled=v,setQuality:v=>{gfxQuality=v;applyGraphics()}},
+  gameplay:{craftAxe,craftFlare,attack,interact,eat,spawnCompanion:spawnStartingCompanion,place:x=>{player.x=x.x;player.z=x.z},setFrags:n=>player.frags=n}
+};
 function SphereGeometryPatch(){return new THREE.SphereGeometry(...arguments);}
 setLoad(100);
 </script>
