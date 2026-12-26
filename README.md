@@ -1,18 +1,20 @@
-# PlayGround
+# LAST LIGHT — Afterfall
 
-<!-- omgithub:readme:start -->
-## 🚀 Build, play, and remix with OMGithub
+A self-contained browser survival adventure. Open `index.html` in a modern browser, or serve this folder locally:
 
-**Created using [OMGithub.com](https://go.ondev.store/).**
+```sh
+python3 -m http.server 3002
+```
 
-[![OMGithub](https://img.shields.io/badge/OMGithub-Open%20project-orange?style=for-the-badge)](https://go.ondev.store/vampirelordbeerus1992-debug/PlayGround)
-[![GitHub](https://img.shields.io/badge/GitHub-Source-181717?logo=github&style=for-the-badge)](https://github.com/vampirelordbeerus1992-debug/PlayGround)
+Then visit `http://localhost:3002`.
 
-- 🎮 [Open the project](https://go.ondev.store/vampirelordbeerus1992-debug/PlayGround).
-- ✨ [Remix this project](https://go.ondev.store/vampirelordbeerus1992-debug/PlayGround?remix=1).
-- 💻 [Explore the source](https://github.com/vampirelordbeerus1992-debug/PlayGround).
-- 🛠️ [Check build runs](https://github.com/vampirelordbeerus1992-debug/PlayGround/actions).
-- 🐛 [Report an issue](https://github.com/vampirelordbeerus1992-debug/PlayGround/issues).
-- 👤 [Explore the creator's projects](https://go.ondev.store/vampirelordbeerus1992-debug).
-- 🌍 [Create with OMGithub](https://go.ondev.store/).
-<!-- omgithub:readme:end -->
+## Play
+
+- **WASD / arrow keys** — move through the wilds
+- **E** — gather nearby supplies, tune the ranger radio, or activate the beacon
+- **Space** — swing your axe or throw a crafted flare
+- **F** — eat berries to restore hunger
+- **C** — open the field crafting guide
+- **Esc / ⚙** — pause and adjust movement and settings
+
+Recover the three glowing signal fragments, manage hunger and warmth, craft gear from salvaged supplies, and survive the wraiths long enough to reach the eastern ridge beacon. Touch controls are included for phones and tablets.
